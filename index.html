@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IDENTI CALC — Every Calculation Needs an Identity</title>
+<style>
+  :root{
+    --bg-0:#05050f;
+    --bg-1:#0b0c1f;
+    --panel:#11132a;
+    --panel-glass: rgba(255,255,255,0.03);
+    --line: rgba(140,140,220,0.18);
+    --blue:#3b5bff;
+    --violet:#8b3bff;
+    --cyan:#4fc9ff;
+    --grad: linear-gradient(135deg, var(--blue), var(--violet));
+    --grad-soft: linear-gradient(135deg, rgba(59,91,255,0.18), rgba(139,59,255,0.18));
+    --text-hi:#eef0ff;
+    --text-lo:#8d90b8;
+    --danger:#ff5d7a;
+    --radius:22px;
+    --font-display: 'Space Grotesk', 'Segoe UI', sans-serif;
+    --font-body: 'Inter', 'Segoe UI', sans-serif;
+    --font-mono: 'JetBrains Mono', 'Courier New', monospace;
+  }
+
+  *{ box-sizing:border-box; }
+
+  html,body{
+    margin:0; padding:0; height:100%;
+    background:
+      radial-gradient(ellipse at 20% -10%, rgba(75,60,255,0.35), transparent 55%),
+      radial-gradient(ellipse at 100% 0%, rgba(139,59,255,0.25), transparent 45%),
+      var(--bg-0);
+    color:var(--text-hi);
+    font-family:var(--font-body);
+    -webkit-font-smoothing:antialiased;
+  }
+
+  body{
+    min-height:100vh;
+    display:flex;
+    align-items:flex-start;
+    justify-content:center;
+    padding:32px 16px 64px;
+  }
+
+  .app{
+    width:100%;
+    max-width:460px;
+    position:relative;
+  }
+
+  /* decorative dot grid, echoes brand mark */
+  .dotgrid{
+    position:absolute;
+    top:-4px; left:-4px;
+    display:grid;
+    grid-template-columns:repeat(4,6px);
+    gap:10px;
+    opacity:0.5;
+    z-index:0;
+  }
+  .dotgrid span{
+    width:5px;height:5px;border-radius:50%;
+    background:linear-gradient(135deg,var(--blue),var(--violet));
+  }
+
+  /* ---------- view switching ---------- */
+  .view{
+    display:none;
+    animation: fadeUp .38s ease both;
+  }
+  .view.active{ display:block; }
+
+  @keyframes fadeUp{
+    from{ opacity:0; transform:translateY(10px); }
+    to{ opacity:1; transform:translateY(0); }
+  }
+
+  /* ---------- HOME ---------- */
+  .brand{
+    text-align:center;
+    padding-top:18px;
+  }
+  .eyebrow{
+    font-family:var(--font-mono);
+    font-size:11px;
+    letter-spacing:4px;
+    color:var(--text-lo);
+    text-transform:uppercase;
+  }
+  .eyebrow b{ color:var(--cyan); font-weight:600; }
+
+  .mark{
+    width:104px; height:104px;
+    margin:26px auto 10px;
+    position:relative;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .mark svg{ width:100%; height:100%; filter:drop-shadow(0 10px 30px rgba(90,60,255,0.45)); }
+
+  .wordmark{
+    font-family:var(--font-display);
+    font-size:40px;
+    font-weight:700;
+    letter-spacing:1px;
+    margin:6px 0 4px;
+  }
+  .wordmark .accent{
+    background:var(--grad);
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+  }
+
+  .divider{
+    width:56px; height:3px; border-radius:3px;
+    background:var(--grad);
+    margin:14px auto 16px;
+  }
+
+  .tagline{
+    font-family:var(--font-mono);
+    font-size:11.5px;
+    letter-spacing:3px;
+    color:var(--text-lo);
+    text-transform:uppercase;
+    margin-bottom:34px;
+  }
+  .tagline .hi{ color:#c9b8ff; }
+
+  .cta-stack{
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+    padding:0 6px;
+  }
+
+  .cta{
+    position:relative;
+    border-radius:18px;
+    padding:20px 22px;
+    text-align:left;
+    border:1px solid var(--line);
+    background:linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015));
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    gap:16px;
+    color:var(--text-hi);
+    transition:transform .18s ease, border-color .18s ease, background .18s ease;
+    text-decoration:none;
+  }
+  .cta:hover{
+    transform:translateY(-2px);
+    border-color:rgba(140,140,255,0.5);
+    background:linear-gradient(180deg, rgba(255,255,255,0.07), rgba(255,255,255,0.02));
+  }
+  .cta:active{ transform:translateY(0px) scale(.995); }
+
+  .cta .icon{
+    flex:0 0 auto;
+    width:46px; height:46px;
+    border-radius:13px;
+    display:flex; align-items:center; justify-content:center;
+    background:var(--grad);
+    box-shadow:0 8px 18px rgba(90,60,255,0.35);
+  }
+  .cta .icon svg{ width:24px; height:24px; }
+
+  .cta .label{
+    font-family:var(--font-display);
+    font-size:17px;
+    font-weight:700;
+    letter-spacing:0.5px;
+  }
+  .cta .sub{
+    font-size:12.5px;
+    color:var(--text-lo);
+    margin-top:2px;
+  }
+  .cta .go{
+    margin-left:auto;
+    color:var(--text-lo);
+    font-size:20px;
+    transition:transform .18s ease, color .18s ease;
+  }
+  .cta:hover .go{ transform:translateX(3px); color:var(--cyan); }
+
+  .home-footer{
+    margin-top:44px;
+    text-align:center;
+  }
+  .home-footer .line{
+    font-family:var(--font-mono);
+    font-size:11px;
+    letter-spacing:2.5px;
+    text-transform:uppercase;
+    color:var(--text-lo);
+  }
+  .home-footer .line b{ color:var(--text-hi); }
+  .badge{
+    display:inline-block;
+    margin-top:14px;
+    padding:9px 22px;
+    border-radius:999px;
+    font-family:var(--font-mono);
+    font-size:11px;
+    letter-spacing:3px;
+    background:var(--grad);
+    color:#fff;
+  }
+
+  /* ---------- CALCULATOR SHELL ---------- */
+  .topbar{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    padding:6px 4px 22px;
+  }
+  .back{
+    width:38px;height:38px;
+    border-radius:12px;
+    border:1px solid var(--line);
+    background:var(--panel-glass);
+    color:var(--text-hi);
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+    flex:0 0 auto;
+    transition:border-color .18s ease, background .18s ease;
+  }
+  .back:hover{ border-color:rgba(140,140,255,0.5); background:rgba(255,255,255,0.06); }
+  .topbar .title{
+    font-family:var(--font-display);
+    font-weight:700;
+    font-size:16px;
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+  }
+  .topbar .title .accent{ color:var(--cyan); }
+  .topbar .flag{
+    margin-left:auto;
+    font-family:var(--font-mono);
+    font-size:10px;
+    letter-spacing:2px;
+    color:var(--text-lo);
+    border:1px solid var(--line);
+    padding:5px 10px;
+    border-radius:999px;
+  }
+
+  /* screen with corner-bracket frame, echoes the QR scan motif */
+  .screen-frame{
+    position:relative;
+    padding:22px 18px 20px;
+    margin-bottom:18px;
+  }
+  .corner{
+    position:absolute;
+    width:22px; height:22px;
+    border:3px solid transparent;
+  }
+  .corner.tl{ top:0; left:0; border-top-color:var(--cyan); border-left-color:var(--cyan); border-radius:8px 0 0 0; }
+  .corner.tr{ top:0; right:0; border-top-color:var(--violet); border-right-color:var(--violet); border-radius:0 8px 0 0; }
+  .corner.bl{ bottom:0; left:0; border-bottom-color:var(--violet); border-left-color:var(--violet); border-radius:0 0 0 8px; }
+  .corner.br{ bottom:0; right:0; border-bottom-color:var(--cyan); border-right-color:var(--cyan); border-radius:0 0 8px 0; }
+
+  .screen{
+    background:linear-gradient(180deg, #0d0f24, #090a1a);
+    border:1px solid var(--line);
+    border-radius:20px;
+    padding:22px 20px 18px;
+    min-height:132px;
+    display:flex;
+    flex-direction:column;
+    justify-content:flex-end;
+    overflow:hidden;
+  }
+  .expr-line{
+    font-family:var(--font-mono);
+    font-size:14px;
+    color:var(--text-lo);
+    min-height:18px;
+    text-align:right;
+    letter-spacing:0.5px;
+    white-space:nowrap;
+    overflow-x:auto;
+  }
+  .result-line{
+    font-family:var(--font-display);
+    font-size:44px;
+    font-weight:700;
+    text-align:right;
+    margin-top:6px;
+    letter-spacing:0.5px;
+    white-space:nowrap;
+    overflow-x:auto;
+    color:var(--text-hi);
+  }
+  .mode-pill{
+    align-self:flex-start;
+    font-family:var(--font-mono);
+    font-size:10px;
+    letter-spacing:2px;
+    color:var(--cyan);
+    border:1px solid rgba(79,201,255,0.4);
+    padding:4px 10px;
+    border-radius:999px;
+    margin-bottom:auto;
+  }
+
+  /* keypad */
+  .pad{
+    display:grid;
+    gap:10px;
+  }
+  .pad.normal{ grid-template-columns:repeat(4,1fr); }
+  .pad.sci{ grid-template-columns:repeat(5,1fr); }
+
+  .key{
+    border:1px solid var(--line);
+    background:var(--panel-glass);
+    color:var(--text-hi);
+    font-family:var(--font-display);
+    font-size:18px;
+    font-weight:600;
+    border-radius:16px;
+    padding:16px 0;
+    cursor:pointer;
+    transition:transform .12s ease, background .12s ease, border-color .12s ease;
+    user-select:none;
+  }
+  .pad.sci .key{ font-size:14px; padding:13px 0; border-radius:14px; }
+
+  .key:active{ transform:scale(0.94); }
+  .key:hover{ border-color:rgba(140,140,255,0.45); background:rgba(255,255,255,0.06); }
+
+  .key.op{
+    background:var(--grad-soft);
+    color:#cfd3ff;
+    border-color:rgba(139,59,255,0.35);
+  }
+  .key.equals{
+    background:var(--grad);
+    color:#fff;
+    border:none;
+    box-shadow:0 10px 22px rgba(90,60,255,0.4);
+  }
+  .key.equals:hover{ filter:brightness(1.08); }
+  .key.util{
+    color:var(--danger);
+  }
+  .key.fn{
+    color:var(--cyan);
+    font-size:14px;
+  }
+  .key.toggle.active{
+    background:var(--grad);
+    color:#fff;
+    border-color:transparent;
+  }
+  .key.span2{ grid-column:span 2; }
+  .key.rowspan2{ grid-row:span 2; }
+
+  @media (max-width:380px){
+    .result-line{ font-size:34px; }
+    .key{ font-size:16px; padding:14px 0; }
+    .pad.sci .key{ font-size:12.5px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="dotgrid">
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+  </div>
+
+  <!-- ============ HOME VIEW ============ -->
+  <section id="view-home" class="view active">
+    <div class="brand">
+      <div class="eyebrow">A NEW <b>CALCULATOR</b> IS HERE.</div>
+
+      <div class="mark">
+        <svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="shieldGrad" x1="0" y1="0" x2="200" y2="200" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#3b5bff"/>
+              <stop offset="1" stop-color="#8b3bff"/>
+            </linearGradient>
+          </defs>
+          <path d="M100 8 L172 34 V96 C172 140 142 172 100 192 C58 172 28 140 28 96 V34 Z" fill="url(#shieldGrad)"/>
+          <path d="M100 8 L172 34 V96 C172 140 142 172 100 192 Z" fill="url(#shieldGrad)" opacity="0.35"/>
+          <circle cx="90" cy="70" r="12" fill="#0b0c1f"/>
+          <rect x="78" y="92" width="24" height="58" rx="10" fill="#0b0c1f"/>
+          <rect x="132" y="46" width="14" height="46" rx="7" fill="#0b0c1f"/>
+          <rect x="118" y="60" width="46" height="14" rx="7" fill="#0b0c1f"/>
+        </svg>
+      </div>
+
+      <div class="wordmark">IDENTI <span class="accent">CALC</span></div>
+      <div class="divider"></div>
+      <div class="tagline">EVERY <span class="hi">CALCULATION</span> NEEDS AN IDENTITY.</div>
+    </div>
+
+    <div class="cta-stack">
+      <button class="cta" onclick="showView('normal')">
+        <span class="icon">
+          <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="3" width="16" height="18" rx="3" stroke="#fff" stroke-width="1.6"/><line x1="7" y1="8" x2="17" y2="8" stroke="#fff" stroke-width="1.6"/><circle cx="7.5" cy="13" r="1.1" fill="#fff"/><circle cx="12" cy="13" r="1.1" fill="#fff"/><circle cx="16.5" cy="13" r="1.1" fill="#fff"/><circle cx="7.5" cy="17" r="1.1" fill="#fff"/><circle cx="12" cy="17" r="1.1" fill="#fff"/><circle cx="16.5" cy="17" r="1.1" fill="#fff"/></svg>
+        </span>
+        <span>
+          <div class="label">NORMAL CALCULATOR</div>
+          <div class="sub">Everyday sums, fast and simple.</div>
+        </span>
+        <span class="go">›</span>
+      </button>
+
+      <button class="cta" onclick="showView('sci')">
+        <span class="icon">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M5 4 L5 12 L2.5 17.5 C2 18.6 2.8 20 4 20 L20 20 C21.2 20 22 18.6 21.5 17.5 L19 12 L19 4" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><line x1="4" y1="8" x2="20" y2="8" stroke="#fff" stroke-width="1.6"/></svg>
+        </span>
+        <span>
+          <div class="label">SCIENTIFIC CALCULATOR</div>
+          <div class="sub">Trig, logs, powers &amp; more.</div>
+        </span>
+        <span class="go">›</span>
+      </button>
+    </div>
+
+    <div class="home-footer">
+      <div class="line">BUILT FOR WHAT TRULY <b>MATTERS</b>.</div>
+      <div class="badge">READY TO USE</div>
+    </div>
+  </section>
+
+  <!-- ============ NORMAL CALCULATOR VIEW ============ -->
+  <section id="view-normal" class="view">
+    <div class="topbar">
+      <button class="back" onclick="showView('home')" aria-label="Back">←</button>
+      <div class="title">NORMAL <span class="accent">CALCULATOR</span></div>
+      <div class="flag">IDENTI+</div>
+    </div>
+
+    <div class="screen-frame">
+      <span class="corner tl"></span><span class="corner tr"></span>
+      <span class="corner bl"></span><span class="corner br"></span>
+      <div class="screen">
+        <div class="expr-line" id="n-expr">&nbsp;</div>
+        <div class="result-line" id="n-result">0</div>
+      </div>
+    </div>
+
+    <div class="pad normal" id="pad-normal"></div>
+  </section>
+
+  <!-- ============ SCIENTIFIC CALCULATOR VIEW ============ -->
+  <section id="view-sci" class="view">
+    <div class="topbar">
+      <button class="back" onclick="showView('home')" aria-label="Back">←</button>
+      <div class="title">SCIENTIFIC <span class="accent">CALCULATOR</span></div>
+      <div class="flag">IDENTI+</div>
+    </div>
+
+    <div class="screen-frame">
+      <span class="corner tl"></span><span class="corner tr"></span>
+      <span class="corner bl"></span><span class="corner br"></span>
+      <div class="screen">
+        <div class="mode-pill" id="s-mode">DEG</div>
+        <div class="expr-line" id="s-expr">&nbsp;</div>
+        <div class="result-line" id="s-result">0</div>
+      </div>
+    </div>
+
+    <div class="pad sci" id="pad-sci"></div>
+  </section>
+
+</div>
+
+<script>
+/* ============================================================
+   VIEW SWITCHING
+   ============================================================ */
+function showView(name){
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + name).classList.add('active');
+}
+
+/* ============================================================
+   SHARED CALCULATOR ENGINE
+   One engine instance per calculator (normal & scientific)
+   Direct-computation model (like a real handheld calculator):
+   type a number, press an operator or function, see the result.
+   ============================================================ */
+function createEngine(exprEl, resultEl){
+  const state = {
+    current: '0',
+    previous: null,
+    operator: null,
+    resetNext: false,
+    exprLabel: ''
+  };
+
+  function fmt(num){
+    if (!isFinite(num)) return 'Error';
+    if (Object.is(num, -0)) num = 0;
+    let s = num.toPrecision(12);
+    if (s.indexOf('.') !== -1 && s.indexOf('e') === -1){
+      s = s.replace(/\.?0+$/, '');
+    }
+    let n = parseFloat(s);
+    if (Math.abs(n) >= 1e12 || (Math.abs(n) < 1e-9 && n !== 0)){
+      return n.toExponential(6);
+    }
+    return n.toString();
+  }
+
+  function render(){
+    exprEl.textContent = state.exprLabel || '\u00A0';
+    resultEl.textContent = state.current;
+  }
+
+  function opSymbol(op){
+    return {'+':'+','-':'−','*':'×','/':'÷','^':'^'}[op] || op;
+  }
+
+  function inputDigit(d){
+    if (state.current === 'Error' || state.resetNext){
+      state.current = (d === '.') ? '0.' : d;
+      state.resetNext = false;
+    } else if (d === '.'){
+      if (state.current.indexOf('.') === -1) state.current += '.';
+    } else if (state.current === '0'){
+      state.current = d;
+    } else {
+      state.current += d;
+    }
+    render();
+  }
+
+  function compute(){
+    const a = parseFloat(state.previous);
+    const b = parseFloat(state.current);
+    let r;
+    switch(state.operator){
+      case '+': r = a + b; break;
+      case '-': r = a - b; break;
+      case '*': r = a * b; break;
+      case '/': r = b === 0 ? NaN : a / b; break;
+      case '^': r = Math.pow(a, b); break;
+      default: r = b;
+    }
+    state.current = fmt(r);
+  }
+
+  function chooseOperator(op){
+    if (state.current === 'Error') return;
+    if (state.operator && !state.resetNext){
+      compute();
+      state.exprLabel = state.current + ' ' + opSymbol(op);
+    } else {
+      state.exprLabel = state.current + ' ' + opSymbol(op);
+    }
+    state.previous = state.current;
+    state.operator = op;
+    state.resetNext = true;
+    render();
+  }
+
+  function equals(){
+    if (state.operator == null || state.current === 'Error') return;
+    const full = state.previous + ' ' + opSymbol(state.operator) + ' ' + state.current + ' =';
+    compute();
+    state.exprLabel = full;
+    state.operator = null;
+    state.previous = null;
+    state.resetNext = true;
+    render();
+  }
+
+  function clearAll(){
+    state.current = '0';
+    state.previous = null;
+    state.operator = null;
+    state.resetNext = false;
+    state.exprLabel = '';
+    render();
+  }
+
+  function backspace(){
+    if (state.resetNext || state.current === 'Error'){ return; }
+    if (state.current.length <= 1 || (state.current.length === 2 && state.current[0] === '-')){
+      state.current = '0';
+    } else {
+      state.current = state.current.slice(0, -1);
+    }
+    render();
+  }
+
+  function toggleSign(){
+    if (state.current === '0' || state.current === 'Error') return;
+    state.current = state.current.startsWith('-') ? state.current.slice(1) : '-' + state.current;
+    render();
+  }
+
+  function percent(){
+    const v = parseFloat(state.current) / 100;
+    state.current = fmt(v);
+    state.resetNext = true;
+    render();
+  }
+
+  function unary(label, fn){
+    try{
+      const v = parseFloat(state.current);
+      const r = fn(v);
+      state.exprLabel = label + '(' + state.current + ')';
+      state.current = fmt(r);
+    } catch(e){
+      state.current = 'Error';
+    }
+    state.resetNext = true;
+    render();
+  }
+
+  function setConstant(label, value){
+    state.current = fmt(value);
+    state.exprLabel = label;
+    state.resetNext = true;
+    render();
+  }
+
+  render();
+
+  return { inputDigit, chooseOperator, equals, clearAll, backspace, toggleSign, percent, unary, setConstant, state };
+}
+
+/* ============================================================
+   KEY BUILDER — creates a button DOM node
+   ============================================================ */
+function makeKey({label, cls, onClick, extra}){
+  const b = document.createElement('button');
+  b.className = 'key' + (cls ? ' ' + cls : '');
+  b.innerHTML = label;
+  b.addEventListener('click', onClick);
+  if (extra) b.id = extra;
+  return b;
+}
+
+/* ============================================================
+   NORMAL CALCULATOR — build keypad
+   ============================================================ */
+const normal = createEngine(document.getElementById('n-expr'), document.getElementById('n-result'));
+(function buildNormal(){
+  const pad = document.getElementById('pad-normal');
+  const layout = [
+    {label:'AC', cls:'util', fn:() => normal.clearAll()},
+    {label:'⌫',  cls:'util', fn:() => normal.backspace()},
+    {label:'%',  cls:'op',   fn:() => normal.percent()},
+    {label:'÷',  cls:'op',   fn:() => normal.chooseOperator('/')},
+
+    {label:'7', fn:() => normal.inputDigit('7')},
+    {label:'8', fn:() => normal.inputDigit('8')},
+    {label:'9', fn:() => normal.inputDigit('9')},
+    {label:'×', cls:'op', fn:() => normal.chooseOperator('*')},
+
+    {label:'4', fn:() => normal.inputDigit('4')},
+    {label:'5', fn:() => normal.inputDigit('5')},
+    {label:'6', fn:() => normal.inputDigit('6')},
+    {label:'−', cls:'op', fn:() => normal.chooseOperator('-')},
+
+    {label:'1', fn:() => normal.inputDigit('1')},
+    {label:'2', fn:() => normal.inputDigit('2')},
+    {label:'3', fn:() => normal.inputDigit('3')},
+    {label:'+', cls:'op', fn:() => normal.chooseOperator('+')},
+
+    {label:'±', fn:() => normal.toggleSign()},
+    {label:'0', fn:() => normal.inputDigit('0')},
+    {label:'.', fn:() => normal.inputDigit('.')},
+    {label:'=', cls:'equals', fn:() => normal.equals()},
+  ];
+  layout.forEach(item => pad.appendChild(makeKey({label:item.label, cls:item.cls, onClick:item.fn})));
+})();
+
+/* ============================================================
+   SCIENTIFIC CALCULATOR — build keypad
+   ============================================================ */
+const sci = createEngine(document.getElementById('s-expr'), document.getElementById('s-result'));
+let degMode = true;
+
+function toRad(v){ return degMode ? v * Math.PI / 180 : v; }
+function factorial(n){
+  if (n < 0 || Math.floor(n) !== n) return NaN;
+  if (n > 170) return Infinity;
+  let r = 1;
+  for (let i = 2; i <= n; i++) r *= i;
+  return r;
+}
+
+(function buildSci(){
+  const pad = document.getElementById('pad-sci');
+  const modeEl = document.getElementById('s-mode');
+
+  // 5 columns. Rows read left-to-right, top-to-bottom.
+  // '=' spans 2 rows on the far right of rows 5–6.
+  const order = [
+    // Row 1
+    {label:'DEG', cls:'fn toggle active', fn:(btn) => {
+      degMode = !degMode;
+      btn.textContent = degMode ? 'DEG' : 'RAD';
+      modeEl.textContent = degMode ? 'DEG' : 'RAD';
+    }},
+    {label:'AC', cls:'util', fn:() => sci.clearAll()},
+    {label:'⌫',  cls:'util', fn:() => sci.backspace()},
+    {label:'%',  cls:'op',   fn:() => sci.percent()},
+    {label:'÷',  cls:'op',   fn:() => sci.chooseOperator('/')},
+
+    // Row 2
+    {label:'sin', cls:'fn', fn:() => sci.unary('sin', v => Math.sin(toRad(v)))},
+    {label:'cos', cls:'fn', fn:() => sci.unary('cos', v => Math.cos(toRad(v)))},
+    {label:'tan', cls:'fn', fn:() => sci.unary('tan', v => Math.tan(toRad(v)))},
+    {label:'x²', cls:'fn', fn:() => sci.unary('sq', v => v * v)},
+    {label:'×', cls:'op', fn:() => sci.chooseOperator('*')},
+
+    // Row 3
+    {label:'7', fn:() => sci.inputDigit('7')},
+    {label:'8', fn:() => sci.inputDigit('8')},
+    {label:'9', fn:() => sci.inputDigit('9')},
+    {label:'√', cls:'fn', fn:() => sci.unary('√', v => Math.sqrt(v))},
+    {label:'−', cls:'op', fn:() => sci.chooseOperator('-')},
+
+    // Row 4
+    {label:'4', fn:() => sci.inputDigit('4')},
+    {label:'5', fn:() => sci.inputDigit('5')},
+    {label:'6', fn:() => sci.inputDigit('6')},
+    {label:'log', cls:'fn', fn:() => sci.unary('log', v => Math.log10(v))},
+    {label:'+', cls:'op', fn:() => sci.chooseOperator('+')},
+
+    // Row 5
+    {label:'1', fn:() => sci.inputDigit('1')},
+    {label:'2', fn:() => sci.inputDigit('2')},
+    {label:'3', fn:() => sci.inputDigit('3')},
+    {label:'ln', cls:'fn', fn:() => sci.unary('ln', v => Math.log(v))},
+    {label:'=', cls:'equals', fn:() => sci.equals()},
+
+    // Row 6
+    {label:'0', cls:'span2', fn:() => sci.inputDigit('0')},
+    {label:'.', fn:() => sci.inputDigit('.')},
+    {label:'x!', cls:'fn', fn:() => sci.unary('fact', factorial)},
+    {label:'1/x', cls:'fn', fn:() => sci.unary('1/x', v => 1 / v)},
+
+    // Row 7
+    {label:'π', cls:'fn', fn:() => sci.setConstant('π', Math.PI)},
+    {label:'e', cls:'fn', fn:() => sci.setConstant('e', Math.E)},
+    {label:'x^y', cls:'op span2', fn:() => sci.chooseOperator('^')},
+    {label:'±', fn:() => sci.toggleSign()},
+  ];
+
+  order.forEach(item => {
+    const key = makeKey({
+      label:item.label,
+      cls:item.cls,
+      onClick:(e) => item.fn(e.currentTarget)
+    });
+    pad.appendChild(key);
+  });
+})();
+</script>
+</body>
+</html>
