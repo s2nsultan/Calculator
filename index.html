@@ -334,7 +334,12 @@
   }
   .pad.sci .key{ font-size:14px; padding:13px 0; border-radius:14px; }
 
-  .key:active{ transform:scale(0.94); }
+  .key:active,
+  .key.pressed{
+    transform:scale(0.94);
+    border-color:rgba(140,140,255,0.65);
+    background:rgba(255,255,255,0.12);
+  }
   .key:hover{ border-color:rgba(140,140,255,0.45); background:rgba(255,255,255,0.06); }
 
   .key.op{
@@ -342,13 +347,20 @@
     color:#cfd3ff;
     border-color:rgba(139,59,255,0.35);
   }
+  .key.op.pressed{
+    background:linear-gradient(135deg, rgba(59,91,255,0.34), rgba(139,59,255,0.34));
+  }
   .key.equals{
     background:var(--grad);
     color:#fff;
     border:none;
     box-shadow:0 10px 22px rgba(90,60,255,0.4);
   }
-  .key.equals:hover{ filter:brightness(1.08); }
+  .key.equals:hover,
+  .key.equals.pressed{
+    background:var(--grad);
+    filter:brightness(1.1);
+  }
   .key.util{
     color:var(--danger);
   }
@@ -356,13 +368,25 @@
     color:var(--cyan);
     font-size:14px;
   }
-  .key.toggle.active{
+  .key.toggle.active,
+  .key.toggle.active.pressed{
     background:var(--grad);
     color:#fff;
     border-color:transparent;
   }
   .key.span2{ grid-column:span 2; }
   .key.rowspan2{ grid-row:span 2; }
+
+  .kbd-hint{
+    margin-top:14px;
+    text-align:center;
+    font-family:var(--font-mono);
+    font-size:10px;
+    letter-spacing:1.4px;
+    color:var(--text-lo);
+    opacity:0.75;
+    line-height:1.5;
+  }
 
   @media (max-width:380px){
     .result-line{ font-size:34px; }
@@ -455,6 +479,7 @@
     </div>
 
     <div class="pad normal" id="pad-normal"></div>
+    <div class="kbd-hint">KEYBOARD · 0–9 · + − * / % · ENTER = · ESC AC</div>
   </section>
 
   <!-- ============ SCIENTIFIC CALCULATOR VIEW ============ -->
@@ -476,6 +501,7 @@
     </div>
 
     <div class="pad sci" id="pad-sci"></div>
+    <div class="kbd-hint">KEYBOARD · 0–9 · + − * / ^ ! % · S/C/T/L/N/R/P/E · ESC AC</div>
   </section>
 
 </div>
@@ -485,6 +511,9 @@
    VIEW SWITCHING
    ============================================================ */
 function showView(name){
+  if (document.activeElement instanceof HTMLElement){
+    document.activeElement.blur();
+  }
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   document.getElementById('view-' + name).classList.add('active');
 }
@@ -521,6 +550,8 @@ function createEngine(exprEl, resultEl){
   function render(){
     exprEl.textContent = state.exprLabel || '\u00A0';
     resultEl.textContent = state.current;
+    exprEl.scrollLeft = exprEl.scrollWidth;
+    resultEl.scrollLeft = resultEl.scrollWidth;
   }
 
   function opSymbol(op){
@@ -641,13 +672,60 @@ function createEngine(exprEl, resultEl){
 /* ============================================================
    KEY BUILDER — creates a button DOM node
    ============================================================ */
-function makeKey({label, cls, onClick, extra}){
+function makeKey({label, cls, onClick, extra, title}){
   const b = document.createElement('button');
   b.className = 'key' + (cls ? ' ' + cls : '');
   b.innerHTML = label;
-  b.addEventListener('click', onClick);
+  if (title) b.title = title;
+  b.addEventListener('click', (e) => {
+    if (e.detail > 0) b.blur();
+    onClick(e);
+  });
   if (extra) b.id = extra;
   return b;
+}
+
+/* ============================================================
+   KEYBOARD REGISTRY — maps physical keyboard keys per view
+   ============================================================ */
+const keyMaps = {
+  normal: new Map(),
+  sci: new Map()
+};
+const flashTimers = new WeakMap();
+
+function registerKeys(mode, keys, entry){
+  if (!keys) return;
+  keys.forEach(k => keyMaps[mode].set(k, entry));
+}
+
+function flashKey(btn){
+  if (!btn) return;
+  btn.classList.add('pressed');
+  const prev = flashTimers.get(btn);
+  if (prev) clearTimeout(prev);
+  flashTimers.set(btn, setTimeout(() => {
+    btn.classList.remove('pressed');
+    flashTimers.delete(btn);
+  }, 130));
+}
+
+function buildPad(mode, padId, items){
+  const pad = document.getElementById(padId);
+  items.forEach(item => {
+    const btn = makeKey({
+      label: item.label,
+      cls: item.cls,
+      title: item.title,
+      onClick: (e) => item.fn(e.currentTarget)
+    });
+    pad.appendChild(btn);
+    registerKeys(mode, item.keys, {
+      btn,
+      action: item.fn,
+      noRepeat: Boolean(item.noRepeat)
+    });
+  });
 }
 
 /* ============================================================
@@ -655,34 +733,33 @@ function makeKey({label, cls, onClick, extra}){
    ============================================================ */
 const normal = createEngine(document.getElementById('n-expr'), document.getElementById('n-result'));
 (function buildNormal(){
-  const pad = document.getElementById('pad-normal');
   const layout = [
-    {label:'AC', cls:'util', fn:() => normal.clearAll()},
-    {label:'⌫',  cls:'util', fn:() => normal.backspace()},
-    {label:'%',  cls:'op',   fn:() => normal.percent()},
-    {label:'÷',  cls:'op',   fn:() => normal.chooseOperator('/')},
+    {label:'AC', cls:'util', keys:['Escape','Delete'], title:'Shortcut: Esc / Del', noRepeat:true, fn:() => normal.clearAll()},
+    {label:'⌫',  cls:'util', keys:['Backspace'], title:'Shortcut: Backspace', fn:() => normal.backspace()},
+    {label:'%',  cls:'op',   keys:['%'], title:'Shortcut: %', noRepeat:true, fn:() => normal.percent()},
+    {label:'÷',  cls:'op',   keys:['/','÷'], title:'Shortcut: /', noRepeat:true, fn:() => normal.chooseOperator('/')},
 
-    {label:'7', fn:() => normal.inputDigit('7')},
-    {label:'8', fn:() => normal.inputDigit('8')},
-    {label:'9', fn:() => normal.inputDigit('9')},
-    {label:'×', cls:'op', fn:() => normal.chooseOperator('*')},
+    {label:'7', keys:['7'], fn:() => normal.inputDigit('7')},
+    {label:'8', keys:['8'], fn:() => normal.inputDigit('8')},
+    {label:'9', keys:['9'], fn:() => normal.inputDigit('9')},
+    {label:'×', cls:'op', keys:['*','x','X','×'], title:'Shortcut: * or x', noRepeat:true, fn:() => normal.chooseOperator('*')},
 
-    {label:'4', fn:() => normal.inputDigit('4')},
-    {label:'5', fn:() => normal.inputDigit('5')},
-    {label:'6', fn:() => normal.inputDigit('6')},
-    {label:'−', cls:'op', fn:() => normal.chooseOperator('-')},
+    {label:'4', keys:['4'], fn:() => normal.inputDigit('4')},
+    {label:'5', keys:['5'], fn:() => normal.inputDigit('5')},
+    {label:'6', keys:['6'], fn:() => normal.inputDigit('6')},
+    {label:'−', cls:'op', keys:['-','−'], title:'Shortcut: -', noRepeat:true, fn:() => normal.chooseOperator('-')},
 
-    {label:'1', fn:() => normal.inputDigit('1')},
-    {label:'2', fn:() => normal.inputDigit('2')},
-    {label:'3', fn:() => normal.inputDigit('3')},
-    {label:'+', cls:'op', fn:() => normal.chooseOperator('+')},
+    {label:'1', keys:['1'], fn:() => normal.inputDigit('1')},
+    {label:'2', keys:['2'], fn:() => normal.inputDigit('2')},
+    {label:'3', keys:['3'], fn:() => normal.inputDigit('3')},
+    {label:'+', cls:'op', keys:['+'], title:'Shortcut: +', noRepeat:true, fn:() => normal.chooseOperator('+')},
 
-    {label:'±', fn:() => normal.toggleSign()},
-    {label:'0', fn:() => normal.inputDigit('0')},
-    {label:'.', fn:() => normal.inputDigit('.')},
-    {label:'=', cls:'equals', fn:() => normal.equals()},
+    {label:'±', keys:['F9'], title:'Shortcut: F9', noRepeat:true, fn:() => normal.toggleSign()},
+    {label:'0', keys:['0'], fn:() => normal.inputDigit('0')},
+    {label:'.', keys:['.','NumpadDecimal'], title:'Shortcut: .', fn:() => normal.inputDigit('.')},
+    {label:'=', cls:'equals', keys:['=','Enter'], title:'Shortcut: Enter or =', noRepeat:true, fn:() => normal.equals()},
   ];
-  layout.forEach(item => pad.appendChild(makeKey({label:item.label, cls:item.cls, onClick:item.fn})));
+  buildPad('normal', 'pad-normal', layout);
 })();
 
 /* ============================================================
@@ -701,73 +778,97 @@ function factorial(n){
 }
 
 (function buildSci(){
-  const pad = document.getElementById('pad-sci');
   const modeEl = document.getElementById('s-mode');
 
   // 5 columns. Rows read left-to-right, top-to-bottom.
-  // '=' spans 2 rows on the far right of rows 5–6.
   const order = [
     // Row 1
-    {label:'DEG', cls:'fn toggle active', fn:(btn) => {
+    {label:'DEG', cls:'fn toggle active', keys:['d','D'], title:'Shortcut: D', noRepeat:true, fn:(btn) => {
       degMode = !degMode;
       btn.textContent = degMode ? 'DEG' : 'RAD';
       modeEl.textContent = degMode ? 'DEG' : 'RAD';
     }},
-    {label:'AC', cls:'util', fn:() => sci.clearAll()},
-    {label:'⌫',  cls:'util', fn:() => sci.backspace()},
-    {label:'%',  cls:'op',   fn:() => sci.percent()},
-    {label:'÷',  cls:'op',   fn:() => sci.chooseOperator('/')},
+    {label:'AC', cls:'util', keys:['Escape','Delete'], title:'Shortcut: Esc / Del', noRepeat:true, fn:() => sci.clearAll()},
+    {label:'⌫',  cls:'util', keys:['Backspace'], title:'Shortcut: Backspace', fn:() => sci.backspace()},
+    {label:'%',  cls:'op',   keys:['%'], title:'Shortcut: %', noRepeat:true, fn:() => sci.percent()},
+    {label:'÷',  cls:'op',   keys:['/','÷'], title:'Shortcut: /', noRepeat:true, fn:() => sci.chooseOperator('/')},
 
     // Row 2
-    {label:'sin', cls:'fn', fn:() => sci.unary('sin', v => Math.sin(toRad(v)))},
-    {label:'cos', cls:'fn', fn:() => sci.unary('cos', v => Math.cos(toRad(v)))},
-    {label:'tan', cls:'fn', fn:() => sci.unary('tan', v => Math.tan(toRad(v)))},
+    {label:'sin', cls:'fn', keys:['s','S'], title:'Shortcut: S', noRepeat:true, fn:() => sci.unary('sin', v => Math.sin(toRad(v)))},
+    {label:'cos', cls:'fn', keys:['c','C'], title:'Shortcut: C', noRepeat:true, fn:() => sci.unary('cos', v => Math.cos(toRad(v)))},
+    {label:'tan', cls:'fn', keys:['t','T'], title:'Shortcut: T', noRepeat:true, fn:() => sci.unary('tan', v => Math.tan(toRad(v)))},
     {label:'x²', cls:'fn', fn:() => sci.unary('sq', v => v * v)},
-    {label:'×', cls:'op', fn:() => sci.chooseOperator('*')},
+    {label:'×', cls:'op', keys:['*','x','X','×'], title:'Shortcut: * or x', noRepeat:true, fn:() => sci.chooseOperator('*')},
 
     // Row 3
-    {label:'7', fn:() => sci.inputDigit('7')},
-    {label:'8', fn:() => sci.inputDigit('8')},
-    {label:'9', fn:() => sci.inputDigit('9')},
-    {label:'√', cls:'fn', fn:() => sci.unary('√', v => Math.sqrt(v))},
-    {label:'−', cls:'op', fn:() => sci.chooseOperator('-')},
+    {label:'7', keys:['7'], fn:() => sci.inputDigit('7')},
+    {label:'8', keys:['8'], fn:() => sci.inputDigit('8')},
+    {label:'9', keys:['9'], fn:() => sci.inputDigit('9')},
+    {label:'√', cls:'fn', keys:['r','R'], title:'Shortcut: R', noRepeat:true, fn:() => sci.unary('√', v => Math.sqrt(v))},
+    {label:'−', cls:'op', keys:['-','−'], title:'Shortcut: -', noRepeat:true, fn:() => sci.chooseOperator('-')},
 
     // Row 4
-    {label:'4', fn:() => sci.inputDigit('4')},
-    {label:'5', fn:() => sci.inputDigit('5')},
-    {label:'6', fn:() => sci.inputDigit('6')},
-    {label:'log', cls:'fn', fn:() => sci.unary('log', v => Math.log10(v))},
-    {label:'+', cls:'op', fn:() => sci.chooseOperator('+')},
+    {label:'4', keys:['4'], fn:() => sci.inputDigit('4')},
+    {label:'5', keys:['5'], fn:() => sci.inputDigit('5')},
+    {label:'6', keys:['6'], fn:() => sci.inputDigit('6')},
+    {label:'log', cls:'fn', keys:['l','L'], title:'Shortcut: L', noRepeat:true, fn:() => sci.unary('log', v => Math.log10(v))},
+    {label:'+', cls:'op', keys:['+'], title:'Shortcut: +', noRepeat:true, fn:() => sci.chooseOperator('+')},
 
     // Row 5
-    {label:'1', fn:() => sci.inputDigit('1')},
-    {label:'2', fn:() => sci.inputDigit('2')},
-    {label:'3', fn:() => sci.inputDigit('3')},
-    {label:'ln', cls:'fn', fn:() => sci.unary('ln', v => Math.log(v))},
-    {label:'=', cls:'equals', fn:() => sci.equals()},
+    {label:'1', keys:['1'], fn:() => sci.inputDigit('1')},
+    {label:'2', keys:['2'], fn:() => sci.inputDigit('2')},
+    {label:'3', keys:['3'], fn:() => sci.inputDigit('3')},
+    {label:'ln', cls:'fn', keys:['n','N'], title:'Shortcut: N', noRepeat:true, fn:() => sci.unary('ln', v => Math.log(v))},
+    {label:'=', cls:'equals', keys:['=','Enter'], title:'Shortcut: Enter or =', noRepeat:true, fn:() => sci.equals()},
 
     // Row 6
-    {label:'0', cls:'span2', fn:() => sci.inputDigit('0')},
-    {label:'.', fn:() => sci.inputDigit('.')},
-    {label:'x!', cls:'fn', fn:() => sci.unary('fact', factorial)},
+    {label:'0', cls:'span2', keys:['0'], fn:() => sci.inputDigit('0')},
+    {label:'.', keys:['.','NumpadDecimal'], title:'Shortcut: .', fn:() => sci.inputDigit('.')},
+    {label:'x!', cls:'fn', keys:['!'], title:'Shortcut: !', noRepeat:true, fn:() => sci.unary('fact', factorial)},
     {label:'1/x', cls:'fn', fn:() => sci.unary('1/x', v => 1 / v)},
 
     // Row 7
-    {label:'π', cls:'fn', fn:() => sci.setConstant('π', Math.PI)},
-    {label:'e', cls:'fn', fn:() => sci.setConstant('e', Math.E)},
-    {label:'x^y', cls:'op span2', fn:() => sci.chooseOperator('^')},
-    {label:'±', fn:() => sci.toggleSign()},
+    {label:'π', cls:'fn', keys:['p','P'], title:'Shortcut: P', noRepeat:true, fn:() => sci.setConstant('π', Math.PI)},
+    {label:'e', cls:'fn', keys:['e','E'], title:'Shortcut: E', noRepeat:true, fn:() => sci.setConstant('e', Math.E)},
+    {label:'x^y', cls:'op span2', keys:['^'], title:'Shortcut: ^', noRepeat:true, fn:() => sci.chooseOperator('^')},
+    {label:'±', keys:['F9'], title:'Shortcut: F9', noRepeat:true, fn:() => sci.toggleSign()},
   ];
 
-  order.forEach(item => {
-    const key = makeKey({
-      label:item.label,
-      cls:item.cls,
-      onClick:(e) => item.fn(e.currentTarget)
-    });
-    pad.appendChild(key);
-  });
+  buildPad('sci', 'pad-sci', order);
 })();
+
+/* ============================================================
+   GLOBAL KEYBOARD INPUT HANDLER
+   ============================================================ */
+document.addEventListener('keydown', (e) => {
+  if (e.isComposing || e.keyCode === 229) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+  const lookupKey = keyMaps.normal.has(e.key) || keyMaps.sci.has(e.key)
+    ? e.key
+    : (e.code === 'NumpadDecimal' ? 'NumpadDecimal' : e.key);
+
+  let mode = null;
+  if (document.getElementById('view-normal').classList.contains('active')){
+    mode = 'normal';
+  } else if (document.getElementById('view-sci').classList.contains('active')){
+    mode = 'sci';
+  } else if (/^[0-9.]$/.test(e.key) || e.code === 'NumpadDecimal' || ['+','-','*','/','%','×','÷','−'].includes(e.key)){
+    showView('normal');
+    mode = 'normal';
+  } else {
+    return;
+  }
+
+  const entry = keyMaps[mode].get(lookupKey);
+  if (!entry) return;
+
+  e.preventDefault();
+  if (entry.noRepeat && e.repeat) return;
+
+  entry.action(entry.btn);
+  flashKey(entry.btn);
+});
 </script>
 </body>
 </html>
